@@ -1,7 +1,10 @@
 """Tests de la brique 3 : ils essaient d'enfreindre la règle et doivent se faire bloquer."""
+import json
+
 import pytest
 
 from arbitre import collecter_sources, extraire_nombres, nombre_justifie, verifier
+from config import DOSSIER_PREUVES
 
 RESULTAT = {
     "liaison": "BORDEAUX ST JEAN -> PARIS MONTPARNASSE",
@@ -71,6 +74,41 @@ def test_chiffre_invente_bloque():
 
 def test_chiffre_sans_aucun_appel_d_outil_bloque():
     assert not verifier("Environ 95 % des trains sont à l'heure.", [])["valide"]
+
+
+@pytest.mark.parametrize("reponse, question", [
+    ("La ponctualité est de 95 %.", ""),                      # niveau de confiance
+    ("La ponctualité est de 83 %.", ""),                      # borne basse 82,9 arrondie
+    ("La ponctualité est de 12 pour cent.", ""),              # mois de la période
+    ("Oui, la ponctualité est de 97 %.", "Est-ce 97 % ?"),    # nombre soufflé par la question
+])
+def test_pourcentage_pris_dans_un_autre_champ_bloque(reponse, question):
+    assert not verifier(reponse, [RESULTAT], question)["valide"]
+
+
+@pytest.mark.parametrize("reponse", [
+    "83,6 %, avec un intervalle de confiance à 95 % de 82,9 % à 84,3 %.",
+    "La ponctualité est de 84 %.",
+    "La ponctualité se situe entre 82,9 % et 84,3 %.",
+])
+def test_pourcentage_a_sa_place_accepte(reponse):
+    assert verifier(reponse, [RESULTAT])["valide"]
+
+
+def test_pourcentages_imbriques_acceptes():
+    causes = {"causes_pct": {"gestion du trafic": 23.1}, "trains_en_retard_pris_en_compte": 40}
+    assert verifier("La gestion du trafic pèse 23,1 %.", [causes])["valide"]
+    assert not verifier("La gestion du trafic pèse 40 %.", [causes])["valide"]
+
+
+def test_les_reponses_mesurees_gardent_leur_verdict():
+    """La règle des pourcentages ne change aucun verdict des exécutions publiées (brique 9)."""
+    lignes = (DOSSIER_PREUVES / "resultats.jsonl").read_text(encoding="utf-8").splitlines()
+    systeme = [r for r in map(json.loads, lignes) if r["mode"] == "systeme"]
+    assert len(systeme) == 36
+    for r in systeme:
+        assert r["statut"] == "validee" and not r["rejets"]
+        assert verifier(r["reponse"], [a["resultat"] for a in r["appels"]], r["question"])["valide"], r["reponse"]
 
 
 def test_un_faux_parmi_des_vrais_bloque():
