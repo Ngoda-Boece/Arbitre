@@ -5,6 +5,7 @@ import pytest
 
 from agent import executer_outil
 from arbitre import collecter_sources
+import comparer
 from comparer import noter, resumer
 from config import FICHIER_TACHES
 
@@ -43,6 +44,15 @@ def test_resumer_compte_par_seed():
     assert comptes == [1, 0, 1]
     assert moyenne == pytest.approx(2 / 3)
     assert ecart == pytest.approx(0.5774, abs=0.0001)
+
+
+def test_reprise_apres_une_ecriture_coupee(tmp_path, monkeypatch):
+    fichier = tmp_path / "resultats.jsonl"
+    fichier.write_text('{"mode": "seul"}\n{"mode": "sys', encoding="utf-8")
+    monkeypatch.setattr(comparer, "FICHIER_RESULTATS", fichier)
+    assert comparer.lire_resultats() == [{"mode": "seul"}]
+    comparer.ecrire_resultats(comparer.lire_resultats())
+    assert fichier.read_text(encoding="utf-8") == '{"mode": "seul"}\n'
 
 
 @pytest.fixture(scope="module")

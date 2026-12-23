@@ -136,6 +136,8 @@ def executer_outil(nom, arguments, df):
             arguments = json.loads(arguments)
         except json.JSONDecodeError:
             return {"erreur": "Arguments illisibles : envoie un objet JSON."}
+    if arguments is not None and not isinstance(arguments, dict):
+        return {"erreur": "Arguments illisibles : envoie un objet JSON."}
     # Le modèle envoie parfois une chaîne vide au lieu de ne rien envoyer.
     arguments = {cle: valeur for cle, valeur in (arguments or {}).items() if valeur not in ("", None)}
     try:
@@ -232,10 +234,19 @@ def main():
     analyseur.add_argument("--seed", type=int, default=1)
     arguments = analyseur.parse_args()
 
-    if arguments.seul:
-        trace = repondre_seul(arguments.question, seed=arguments.seed)
-    else:
-        trace = repondre(arguments.question, outils.charger(), seed=arguments.seed)
+    try:
+        if arguments.seul:
+            trace = repondre_seul(arguments.question, seed=arguments.seed)
+        else:
+            trace = repondre(arguments.question, outils.charger(), seed=arguments.seed)
+    except FileNotFoundError as erreur:
+        raise SystemExit(f"Données absentes. {erreur}")
+    except requests.RequestException as erreur:
+        reglages = reglages_llm()
+        raise SystemExit(
+            f"Le modèle ne répond pas ({erreur.__class__.__name__}) à l'adresse {reglages['base_url']}.\n"
+            f"Vérifiez qu'Ollama tourne et que le modèle est là : ollama pull {reglages['model']}"
+        )
     print(trace["reponse"])
     print(f"\n[{trace['statut']}, {trace['secondes']} s, trace : {ecrire_trace(trace)}]")
 

@@ -13,6 +13,7 @@ Usage :
 """
 import argparse
 import json
+import os
 import statistics
 
 import outils
@@ -59,8 +60,25 @@ def noter(tache, reponse, statut):
 def lire_resultats():
     if not FICHIER_RESULTATS.exists():
         return []
+    resultats = []
     with open(FICHIER_RESULTATS, encoding="utf-8") as fichier:
-        return [json.loads(ligne) for ligne in fichier if ligne.strip()]
+        for numero, ligne in enumerate(fichier, start=1):
+            if not ligne.strip():
+                continue
+            try:
+                resultats.append(json.loads(ligne))
+            except json.JSONDecodeError:  # écriture coupée par un arrêt du PC
+                print(f"Ligne {numero} illisible, ignorée : cette exécution sera refaite.")
+    return resultats
+
+
+def ecrire_resultats(resultats):
+    """Remplace le fichier d'un seul coup : un arrêt en cours d'écriture ne perd rien."""
+    provisoire = FICHIER_RESULTATS.with_suffix(".tmp")
+    with open(provisoire, "w", encoding="utf-8") as fichier:
+        for resultat in resultats:
+            print(json.dumps(resultat, ensure_ascii=False), file=fichier)
+    os.replace(provisoire, FICHIER_RESULTATS)
 
 
 def renoter(taches, resultats):
@@ -71,15 +89,16 @@ def renoter(taches, resultats):
     par_id = {tache["id"]: tache for tache in taches}
     for resultat in resultats:
         resultat["note"] = noter(par_id[resultat["tache"]], resultat["reponse"], resultat["statut"])
-    with open(FICHIER_RESULTATS, "w", encoding="utf-8") as fichier:
-        for resultat in resultats:
-            print(json.dumps(resultat, ensure_ascii=False), file=fichier)
+    ecrire_resultats(resultats)
     return resultats
 
 
 def lancer(taches):
     """Exécute uniquement les combinaisons qui ne sont pas déjà dans le fichier."""
-    deja_faits = {(r["mode"], r["tache"], r["seed"]) for r in lire_resultats()}
+    enregistres = lire_resultats()
+    if enregistres:
+        ecrire_resultats(enregistres)  # retire une éventuelle ligne coupée avant d'ajouter la suite
+    deja_faits = {(r["mode"], r["tache"], r["seed"]) for r in enregistres}
     df = outils.charger()
     DOSSIER_PREUVES.mkdir(exist_ok=True)
 

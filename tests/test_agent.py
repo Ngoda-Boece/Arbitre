@@ -99,6 +99,11 @@ def test_arguments_illisibles(petit):
     assert "illisibles" in executer_outil("taux_ponctualite", "{pas du json", petit)["erreur"]
 
 
+def test_arguments_qui_ne_sont_pas_un_objet(petit):
+    assert "illisibles" in executer_outil("taux_ponctualite", "[2024]", petit)["erreur"]
+    assert "illisibles" in executer_outil("taux_ponctualite", ["2024"], petit)["erreur"]
+
+
 def test_chaine_vide_traitee_comme_absente(petit):
     resultat = executer_outil("taux_ponctualite", {"debut": "2024", "fin": "2024", "depart": ""}, petit)
     assert resultat["liaison"] == "3 liaisons"
