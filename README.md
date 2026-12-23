@@ -36,6 +36,12 @@ carte graphique adaptée, les 72 exécutions prennent environ 35 minutes.
 Pour utiliser llama-server ou Cerebras, définir `LLM_BASE_URL`, `LLM_MODEL` et `LLM_API_KEY`.
 `src/agent.py` appelle l'API native d'Ollama : un autre serveur demande d'adapter `appeler_ollama`.
 
+## Dépannage
+
+- `regularite_propre.csv absent` : lancer `uv run python src/nettoyer.py`.
+- `Le modèle ne répond pas` : démarrer Ollama, puis `ollama pull qwen3.5:4b-q4_K_M`.
+- `comparer.py` interrompu : relancer la même commande, elle reprend là où elle s'est arrêtée.
+
 ## Données
 
 « Régularité mensuelle TGV par liaisons » (AQST), SNCF,
@@ -47,5 +53,7 @@ sous licence Open Database License (ODbL). Une copie datée du 4 novembre 2026 s
 ## Limites
 
 L'Arbitre contrôle l'origine d'un nombre, pas son sens : un nombre correctement recopié mais mal
-interprété passe. Les nombres écrits en lettres ne sont détectés que suivis d'une unité. La
+interprété passe. Un pourcentage doit venir d'un pourcentage calculé (le niveau de confiance ou un
+nombre cité dans la question ne suffit pas), mais il peut encore être attribué à la mauvaise liaison.
+Un nombre écrit sans unité n'a pas ce contrôle. Les nombres écrits en lettres ne sont détectés que suivis d'une unité. La
 comparaison porte sur 12 questions simples.
